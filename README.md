@@ -29,7 +29,7 @@ By leveraging blockchain technology, MEDCHAIN aims to provide a transparent way 
 | TypeScript | Automated test development |
 | Mocha | Testing framework |
 | Chai | Test assertions |
-| React | Frontend development (planned) |
+| React | Frontend development |
 
 ## System Architecture
 
