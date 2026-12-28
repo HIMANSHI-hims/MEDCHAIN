@@ -6,7 +6,7 @@ const { ethers } = await network.create();
 
 describe("MedicineSupplyChain", function () {
 
-  // Test 1: Contract deployment
+  // 1. Deployment
   it("Should assign the deployer as admin", async function () {
     const [admin] = await ethers.getSigners();
 
@@ -15,22 +15,20 @@ describe("MedicineSupplyChain", function () {
     expect(await contract.admin()).to.equal(admin.address);
   });
 
-  // Test 2: Admin can register a manufacturer
+  // 2. Manufacturer registration
   it("Should allow admin to register a manufacturer", async function () {
     const [, manufacturer] = await ethers.getSigners();
 
     const contract = await ethers.deployContract("MedicineSupplyChain");
 
-    await expect(
-      contract.registerManufacturer(manufacturer.address)
-    )
+    await expect(contract.registerManufacturer(manufacturer.address))
       .to.emit(contract, "ManufacturerRegistered")
       .withArgs(manufacturer.address);
 
-    expect(await contract.manufacturers(manufacturer.address)).to.equal(true);
+    expect(await contract.participantRoles(manufacturer.address)).to.equal(1);
   });
 
-  // Test 3: Non-admin cannot register manufacturers
+  // 3. Non-admin cannot register manufacturers
   it("Should reject manufacturer registration by non-admin", async function () {
     const [, manufacturer, outsider] = await ethers.getSigners();
 
@@ -41,8 +39,8 @@ describe("MedicineSupplyChain", function () {
     ).to.be.revertedWith("Only admin");
   });
 
-  // Test 4: Zero address cannot be registered
-  it("Should reject the zero address as a manufacturer", async function () {
+  // 4. Zero address validation
+  it("Should reject zero address registration", async function () {
     const contract = await ethers.deployContract("MedicineSupplyChain");
 
     await expect(
@@ -50,7 +48,7 @@ describe("MedicineSupplyChain", function () {
     ).to.be.revertedWith("Invalid address");
   });
 
-  // Test 5: Duplicate manufacturer registration is rejected
+  // 5. Duplicate manufacturer validation
   it("Should reject duplicate manufacturer registration", async function () {
     const [, manufacturer] = await ethers.getSigners();
 
@@ -60,10 +58,97 @@ describe("MedicineSupplyChain", function () {
 
     await expect(
       contract.registerManufacturer(manufacturer.address)
-    ).to.be.revertedWith("Already registered");
+    ).to.be.revertedWith("Participant already registered");
   });
 
-  // Test 6: Authorized manufacturer can register a medicine batch
+  // 6. Register distributor
+  it("Should allow admin to register a distributor", async function () {
+    const [, distributor] = await ethers.getSigners();
+
+    const contract = await ethers.deployContract("MedicineSupplyChain");
+
+    await expect(
+      contract.registerParticipant(distributor.address, 2)
+    )
+      .to.emit(contract, "ParticipantRegistered")
+      .withArgs(distributor.address, 2);
+
+    expect(await contract.participantRoles(distributor.address)).to.equal(2);
+  });
+
+  // 7. Register wholesaler
+  it("Should allow admin to register a wholesaler", async function () {
+    const [, wholesaler] = await ethers.getSigners();
+
+    const contract = await ethers.deployContract("MedicineSupplyChain");
+
+    await contract.registerParticipant(wholesaler.address, 3);
+
+    expect(await contract.participantRoles(wholesaler.address)).to.equal(3);
+  });
+
+  // 8. Register pharmacy
+  it("Should allow admin to register a pharmacy", async function () {
+    const [, pharmacy] = await ethers.getSigners();
+
+    const contract = await ethers.deployContract("MedicineSupplyChain");
+
+    await contract.registerParticipant(pharmacy.address, 4);
+
+    expect(await contract.participantRoles(pharmacy.address)).to.equal(4);
+  });
+
+  // 9. Non-admin cannot register participants
+  it("Should reject participant registration by non-admin", async function () {
+    const [, distributor, outsider] = await ethers.getSigners();
+
+    const contract = await ethers.deployContract("MedicineSupplyChain");
+
+    await expect(
+      contract.connect(outsider).registerParticipant(distributor.address, 2)
+    ).to.be.revertedWith("Only admin");
+  });
+
+  // 10. Invalid role validation
+  it("Should reject invalid participant roles", async function () {
+    const [, participant] = await ethers.getSigners();
+
+    const contract = await ethers.deployContract("MedicineSupplyChain");
+
+    await expect(
+      contract.registerParticipant(participant.address, 0)
+    ).to.be.revertedWith("Invalid participant role");
+
+    await expect(
+      contract.registerParticipant(participant.address, 1)
+    ).to.be.revertedWith("Invalid participant role");
+  });
+
+  // 11. Duplicate participant validation
+  it("Should reject duplicate participant registration", async function () {
+    const [, participant] = await ethers.getSigners();
+
+    const contract = await ethers.deployContract("MedicineSupplyChain");
+
+    await contract.registerParticipant(participant.address, 2);
+
+    await expect(
+      contract.registerParticipant(participant.address, 3)
+    ).to.be.revertedWith("Participant already registered");
+  });
+
+  // 12. Admin cannot be registered as a participant
+  it("Should reject registration of the admin as a participant", async function () {
+    const [admin] = await ethers.getSigners();
+
+    const contract = await ethers.deployContract("MedicineSupplyChain");
+
+    await expect(
+      contract.registerParticipant(admin.address, 2)
+    ).to.be.revertedWith("Admin cannot be participant");
+  });
+
+  // 13. Authorized manufacturer can register medicine
   it("Should allow an authorized manufacturer to register medicine", async function () {
     const [, manufacturer] = await ethers.getSigners();
 
@@ -96,26 +181,28 @@ describe("MedicineSupplyChain", function () {
     expect(medicine.isRegistered).to.equal(true);
   });
 
-  // Test 7: Unauthorized wallet cannot register medicine
-  it("Should reject medicine registration by unauthorized users", async function () {
-    const [, outsider] = await ethers.getSigners();
+  // 14. Distributor cannot register medicine
+  it("Should reject medicine registration by a distributor", async function () {
+    const [, distributor] = await ethers.getSigners();
 
     const contract = await ethers.deployContract("MedicineSupplyChain");
+
+    await contract.registerParticipant(distributor.address, 2);
 
     const latestBlock = await ethers.provider.getBlock("latest");
     if (!latestBlock) throw new Error("Latest block not found");
 
     await expect(
-      contract.connect(outsider).registerMedicine(
+      contract.connect(distributor).registerMedicine(
         1002,
         "Paracetamol",
         BigInt(latestBlock.timestamp - 100),
         BigInt(latestBlock.timestamp + 86400)
       )
-    ).to.be.revertedWith("Only registered manufacturers");
+    ).to.be.revertedWith("Unauthorized participant role");
   });
 
-  // Test 8: Duplicate batch IDs are rejected
+  // 15. Duplicate batch IDs
   it("Should reject duplicate batch IDs", async function () {
     const [, manufacturer] = await ethers.getSigners();
 
@@ -126,29 +213,26 @@ describe("MedicineSupplyChain", function () {
     const latestBlock = await ethers.provider.getBlock("latest");
     if (!latestBlock) throw new Error("Latest block not found");
 
-    const manufacturingDate = BigInt(latestBlock.timestamp - 100);
-    const expiryDate = BigInt(latestBlock.timestamp + 86400);
-
     const connectedContract = contract.connect(manufacturer);
 
     await connectedContract.registerMedicine(
       1003,
       "Paracetamol",
-      manufacturingDate,
-      expiryDate
+      BigInt(latestBlock.timestamp - 100),
+      BigInt(latestBlock.timestamp + 86400)
     );
 
     await expect(
       connectedContract.registerMedicine(
         1003,
         "Ibuprofen",
-        manufacturingDate,
-        expiryDate
+        BigInt(latestBlock.timestamp - 100),
+        BigInt(latestBlock.timestamp + 86400)
       )
     ).to.be.revertedWith("Batch already registered");
   });
 
-  // Test 9: Empty medicine name is rejected
+  // 16. Empty medicine name
   it("Should reject an empty medicine name", async function () {
     const [, manufacturer] = await ethers.getSigners();
 
@@ -169,7 +253,7 @@ describe("MedicineSupplyChain", function () {
     ).to.be.revertedWith("Empty medicine name");
   });
 
-  // Test 10: Invalid expiry date is rejected
+  // 17. Invalid expiry date
   it("Should reject an expiry date before manufacturing date", async function () {
     const [, manufacturer] = await ethers.getSigners();
 
@@ -190,7 +274,7 @@ describe("MedicineSupplyChain", function () {
     ).to.be.revertedWith("Invalid expiry date");
   });
 
-  // Test 11: Future manufacturing date is rejected
+  // 18. Future manufacturing date
   it("Should reject a future manufacturing date", async function () {
     const [, manufacturer] = await ethers.getSigners();
 
