@@ -33,7 +33,7 @@ By leveraging blockchain technology, MEDCHAIN aims to provide a transparent way 
 
 ## System Architecture
 
-The planned system follows a blockchain-first architecture.
+The planned system follows a blockchain-first architecture. 
 
 ```text
               MEDCHAIN
